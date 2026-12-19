@@ -10,4 +10,5 @@
 | [`switch_profile.sh`](switch_profile.sh) | Set a rig's miner profiles through the API (`active` = primary profile, `inactive` = primary + secondary) | [mmpOS API](/USE_MMPOS_API.MD) |
 | [`quickpod-switch.sh`](quickpod-switch.sh) | Change profiles depending on whether the machine is rented on Quickpod | [mmpOS API](/USE_MMPOS_API.MD) |
 | [`vast-ai-switch.sh`](vast-ai-switch.sh) | Change profiles depending on whether the machine is rented on Vast.ai | [mmpOS API](/USE_MMPOS_API.MD) |
+| [`debugme.sh`](debugme.sh) | System debugging report (hardware via devicetool, drivers, versions, logs) uploaded to a free paste service; prints the link for support | |
 | [`mmp_rewrite.sh`](mmp_rewrite.sh) | Convert a supported Ubuntu (14.04 to 24.04) install into mmpOS; run as root | |
