@@ -1,89 +1,108 @@
 # Custom miner setup for mmpOS
 
-You can make any executable as custom miner in mmpOS.  
-All miners are unarchived in directory `/opt/mmp/miners/custom-$(echo -n "your-download-url/miner.tar.gz" | sha256sum | cut -c1-5)`
+Any executable can be a custom miner in mmpOS. The agent downloads your `.tar.gz`, unpacks it to
+`/opt/mmp/miners/custom-$(echo -n "your-download-url/miner.tar.gz" | sha256sum | cut -c1-5)` and talks to it
+through three files:
 
-## Table of Contents
-1. [mmp-launch.sh](#mmp-launchsh)
-    - [Default arguments of mmp-launch.sh](#default-arguments-of-mmp-launchsh)
-2. [mmp-stats.sh](#mmp-statssh)
-    - [How to get PCI Bus id in mmpOS?](#how-to-get-pci-bus-id-in-mmpos)
-    - [Example GPU json output](#example-gpu-json-output)
-    - [Example CPU json output](#example-cpu-json-output)
-    - [Example FPGA json output](#example-fpga-json-output)
-    - [Per device share monitoring](#per-device-share-monitoring)
-    - [Example mmp-stats.sh files](#example-mmp-statssh-files)
-3. [mmp-external.conf](#mmp-externalconf)
-4. [How to pack your custom miner](#how-to-pack-your-custom-miner)
-5. [How to use your custom miner](#how-to-use-your-custom-miner)
-6. [Final step after successful setup of your custom miner](#final-step-after-successful-setup-of-your-custom-miner)
+| File | Purpose |
+|---|---|
+| `mmp-launch.sh` | Receives the mmpOS UI arguments and starts the miner |
+| `mmp-stats.sh` | Called by `mmp agent`, prints the stats JSON |
+| `mmp-external.conf` | Miner name and version (informational, mmpOS displays nothing from it) |
+
+```bash
+# mmp-external.conf
+EXTERNAL_NAME=myfirstminer
+EXTERNAL_VERSION=1.0
+```
+
+You can write the two scripts by hand (see [the contract](#the-mmpos-contract) and the examples in
+[`custom_miner/`](custom_miner)), **or** use the [optional helper framework](#optional-helper-framework) at the end of
+this page, which provides ready-made generic scripts so that a new miner only needs one small config file.
+
+## Contents
+1. [The mmpOS contract](#the-mmpos-contract)
+2. [Packing and using your miner](#packing-and-using-your-miner)
+3. [Built-in integration via `/mmpos`](#built-in-integration-via-mmpos)
+4. [Optional helper framework](#optional-helper-framework)
+   ([quick start](#quick-start), [mmp-miner.conf](#mmp-minerconf-reference), [stats modes](#stats-modes),
+   [HiveOS converter](#converting-a-hiveos-package), [testing](#testing-locally))
 
 ---
-##### mmp-launch.sh
-Initial miner launcher script with default arguments supplied by our UI for simplicity on first boot. 
 
-#### Default arguments of mmp-launch.sh
--    `--coin`: matches `%coin%` placeholder which you should map in script to specific algorithm this coin supports.
--    `%pool_protocol% placeholder that matches `tcp` or `tls` for pools, make sure to map it in `mmp-launch.sh` as supported pool protocol.
--    `--pool`: matches `%pool_server%:%pool_port%` of stratum pool, doesn't include `stratum+tcp|stratum+ssl` - make sure to map those internally in launch script.
--    `--user`: matches `%user%` placeholder that contains by default `%wallet_address%.%rig_name%%miner_id%` or simple wallet.worker format.
--    `--password`: matches `%password%` field, by default its x.
--    `--api-port`: matches API PORT config variable if miner has support for api, or else just ignores it.
+## The mmpOS contract
 
-**Disclaimer!!!**  
--	**Coin / Algorithm Mapping:** If your miner relies on specific algorithm tokens (e.g., `--algorithm pearlhash`), use the `--coin` parameter to drive an internal mapping block.
--       **%pool_protocol%** you should map internall tcp or tls, if ssl is flipped on pool, %pool_protocol% is set to `tls`, make sure to map it to your supported protocol ex. `stratum+ssl://`.
--	**Fallback Behavior:** If an unknown or unmapped coin token is passed via `--coin`, the script is designed to safely discard the coin/algorithm arguments entirely, allowing the miner binary to fall back to its own internal defaults or other user-defined parameters without breaking.
--	Each additional argument should be passed ASIS for futher usage.
--	Example: [mmp-launch.sh](/custom_miner/mmp-launch.txt)
-##### mmp-external.conf
-This file is considered generic for storing miner name and version.  
-It is used entirely for your information purpose, we do not display anything it contains.  
-General content:  
-```bash
-# The name of the miner ex. myfirstminer  
-EXTERNAL_NAME=myfirstminer
-# Miner version  
-EXTERNAL_VERSION=1.0
-```  
-##### mmp-stats.sh
-Stats collector file used by `mmp agent`.
+This is what the generic scripts implement. You only need it for non-standard needs.
 
-This script is used by `mmp agent` to push stats to `mmp dashboard`.  
-**A few rules to follow:**  
--    PCI Bus or Index count must always match Hashrate count as `busid`.
--    Index can be removed when you provide PCI Bus Ids as `index`.
--    PCI Bus must be argjson and should either be decimal or hex as `busid`.
--    For FPGA monitoring you either provide USB Bus id or Serial as `uid`.
--    For CPU monitoring you mark busid as arg and name it `cpu`. - see CPU example:
--    Hashrate format is either float or integer in argjson as `hash`.
--    Units can be `hs, khs, mhs, ghs, ths` as `units`
--    `air` means Accepted, Invalid, Rejected and its in arg format. 
->
-#### How to get PCI Bus id in mmpOS?  
-Call the function below with `get_bus_ids 10de` for NVIDIA or 1002 for AMD, or none for Intel.
->
+### Arguments given to `mmp-launch.sh`
 ```
-get_bus_ids() {
-    local vendor_id="$1"
-    local gpu_info_json="/run/gpu-info.json"
-    local busids=()
+./mmp-launch.sh --coin %coin% %pool_protocol% --pool %pool_server%:%pool_port% --user %user% --password %password% --api-port %api_port%
+```
 
-    local vendor
+| Argument | Meaning |
+|---|---|
+| `--coin` | Coin token. Map it to an algorithm; if unmapped, discard it safely |
+| `tcp` / `tls` (bare word) | `%pool_protocol%` |
+| `--pool` | `host:port` only, without `stratum+tcp\|ssl` |
+| `--user` | `wallet.worker` (default `%wallet_address%.%rig_name%%miner_id%`) |
+| `--password` | default `x` |
+| `--api-port` | API port from the profile, ignored if the miner has none |
+
+Extra arguments from the profile's advanced settings are appended and must be passed on as-is.
+
+### `mmp-stats.sh`
+Executable, with a `#!/usr/bin/env bash` shebang. Called by the agent as `mmp-stats.sh <device_count> <log_file>`.
+`$1` is the number of devices the agent wants stats for (all devices if no platform is set on the dashboard) and `$2` is the
+log file (screenlog) the agent provides. `mmp-launch.sh` does **not** receive these two, only the named arguments above.
+
+#### Stats output format
+Rules:
+- `busid` (PCI bus) **or** `index` count must always match `hash` count. Bus ids are decimal or hex JSON numbers.
+- Hashrate: float or integer in `hash`. Units in `units`: `hs, khs, mhs, ghs, ths`.
+- `air` = Accepted, Invalid, Rejected, as strings. It is also required to show total shares per hour.
+- CPU: put `"cpu"` as the first `busid`, then GPU bus ids. FPGA: use `uid` (USB bus id or serial).
+- Optional per-device `shares` (`accepted`, `rejected` (shown as %), `invalid` (error rate)), one entry per device.
+
+```json
+{
+  "busid": [1, 2, 3, 4, 5, 6],
+  "hash": [111.0, 112.0, 113.0, 114.0, 115.0, 116.0],
+  "units": "hs",
+  "air": ["5", "1", "2"],
+  "miner_name": "myfirstminer",
+  "miner_version": "1.0"
+}
+```
+CPU example: `"busid": ["cpu"]`. FPGA example (extra `temp`, `voltage`, `watt`, `sclk`, `shares`):
+
+```json
+{
+  "uid": ["153300000944", "50241A29CNC9"],
+  "hash": ["1.80", "3.60"], "temp": ["54.8", "49.9"], "voltage": ["663", "596"],
+  "watt": ["0", "112"], "sclk": ["600.00", "600.00"],
+  "shares": { "accepted": [3, 10], "rejected": [0, 0], "invalid": [0.00, 0.00] },
+  "air": [26, 0, 0], "units": "ghs",
+  "miner_name": "hashreactor", "miner_version": "0.3.1"
+}
+```
+CPU/FPGA/per-device shares aren't produced by the generic script. Write your own `mmp-stats.sh` for those
+(the agent only needs the executable and the JSON above).
+
+#### Getting PCI bus ids in mmpOS
+The generic script includes this helper; call `get_bus_ids 10de` (NVIDIA), `1002` (AMD), none (Intel):
+
+```bash
+get_bus_ids() {
+    local vendor_id="$1" gpu_info_json="/run/gpu-info.json" busids=() vendor
     vendor_id=$(echo "$vendor_id" | tr -d '[:space:]')
     case "$vendor_id" in
         10de) vendor="nvidia" ;;
         1002) vendor="amd_sysfs" ;;
         *)    vendor="intel_sysfs" ;;
     esac
-
     local bus_ids
     bus_ids=$(jq -r ".device.GPU.${vendor}_details.busid[]" "$gpu_info_json" 2>/dev/null)
-
-    if [[ -z "$bus_ids" ]]; then
-        exit 1
-    fi
-
+    [[ -z "$bus_ids" ]] && return 1
     while read -r bus_id; do
         local hex=${bus_id:5:2}
         busids+=($((16#$hex)))
@@ -91,225 +110,223 @@ get_bus_ids() {
     echo "${busids[*]}"
 }
 ```
-#### Example GPU json output:  
-```javascript
-{
-  "busid": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6
-  ],
-  "hash": [
-    111.0,
-    112.0,
-    113.0,
-    114.0,
-    115.0,
-    116.0
-  ],
-  "units": "hs",
-  "air": [
-    "5",
-    "1",
-    "2"
-  ],
-  "miner_name": "myfirstminer",
-  "miner_version": "1.0"
-}
-```
 
-#### Example CPU json output:  
-```javascript
-{
-  "busid": [
-    "cpu"
-  ],
-  "hash": [
-    111.0,
-  ],
-  "units": "hs",
-  "air": [
-    "5",
-    "1",
-    "2"
-  ],
-  "miner_name": "myfirstminer",
-  "miner_version": "1.0"
-}
-```
-> You can mix cpu and gpu hashrate but first you should provide `cpu` as busid followed by GPU busids.  
+## Packing and using your miner
 
-#### Example FPGA json output:  
-```javascript
-{
-  "uid": [
-    "153300000944",
-    "50241A29CNC9",
-    "50241A29CR9T",
-    "XFL1WCO4STQT"
-  ],
-  "hash": [
-    "1.80",
-    "3.60",
-    "3.60",
-    "2.40"
-  ],
-  "temp": [
-    "54.8",
-    "49.9",
-    "48.8",
-    "56.2"
-  ],
-  "voltage": [
-    "663",
-    "596",
-    "596",
-    "560"
-  ],
-  "watt": [
-    "0",
-    "112",
-    "110",
-    "97"
-  ],
-  "sclk": [
-    "600.00",
-    "600.00",
-    "600.00",
-    "400.00"
-  ],
-  "shares": {
-    "accepted": [
-      3,
-      10,
-      7,
-      6
-    ],
-    "rejected": [
-      0,
-      0,
-      0,
-      0
-    ],
-    "invalid": [
-      0.00,
-      0.00,
-      0.00,
-      0.00
-    ]
-  },
-  "air": [
-    26,
-    0,
-    0
-  ],
-  "units": "ghs",
-  "miner_name": "hashreactor",
-  "miner_version": "0.3.1"
-}
-```
-#### Per device share monitoring:  
-Since 10th of October we now support per device share monitoring. Here's additional json data that can be added to current json format:  
-```javascript
-  "shares": {
-    "accepted": [ // Accepted shares per device(current example is for 6 devices)
-      1, // Matches index/bus of first device
-      0,
-      0,
-      0,
-      0,
-      1 // Matches index/bus of last device
-    ],
-    "rejected": [ // This will be shown as rejected %
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "invalid": [ // This will display error rate per device on dashboard.
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ]
-  }
-```
-*NOTE!*  Currentlu `ar`/`air` is required also to show total shares per hour. So don't forget to include it too.   
-#### Example mmp-stats.sh files:   
--	Using logfile parser [mmp-stats.sh](/custom_miner/mmp-stats-logfile.txt)
--	Using miner api parser [mmp-stats.sh](/custom_miner/mmp-stats-api.txt)
--	Using new format LOG file parser for [Rushminer](https://github.com/quayd/RushMiner): [mmp-stats.sh](/custom_miner/mmp-stats-ext2.txt)
-> Make sure mmp-stats.sh is executable and it contains:  
-```bash
-#!/usr/bin/env bash
-or
-#!/bin/bash
-DEVICE_NUM=$1 # -- This indicates the number of devices agent seeks stats for.
-LOG_FILE=$2 # -- This gives the log file provided by agent on call.
-```
-> header
+Pack as `.tar.gz` / `.tgz` **inside a directory** (the directory name doesn't matter, the agent renames it):
 
-## How to integrate your own miner into mmpOS as built-in?
-
-In agent v4.0.18 we've added http json endpoint `/mmpos` with miner-script json like parsing capabilities.
-The difference is that you don't need `mmp-stats.sh` here(unless its still custom miner), because agent will call http://host:port/mmpos directly and expect the same as mmp-stats.sh output.
-With this added you can contact us and we can speed add your miner as built-in miner.
-You can also omit using jq as custom miner by adding `mmp-stats.sh` with this content:
-```
-DEVICE_COUNT=$1 
-LOG_FILE=$2 
-
-
-MINER_API_PORT=YOUR-DEFAULT-API-PORT
-stats_json=$(curl --silent --insecure --header 'Accept: application/json' http://127.0.0.1:${MINER_API_PORT}/mmpos)
-
-if [[ $? -ne 0 || -z $stats_json ]]; then
-    echo -e "Miner API connection failed"
-else
-    echo $stats_json
-fi
-``` 
-
-## How to pack your custom miner: 
-Must be packed in `tar.gzip` format or meaning `.tar.gz` or `.tgz` inside directory.  
-Name of the directory is not relevant because our agent already renames it to `custom-$(echo -n "your-download-url/miner.tar.gz" | sha256sum | cut -c1-5)`  
-
-Sample command to create miner archive
 ```bash
 tar -czf myfirstminer-1.0.tgz myfirstminer
 ```
 
+Upload it somewhere downloadable, then in mmpOS: create a miner profile, select *Custom miner* and enter the
+download URL, choose the pool, and (optionally) put extra arguments under advanced settings. Finally export the
+profile to share it with other mmpOS users.
 
-## How to use your custom miner: 
-After you've packed and uploaded your miner somewhere, you are ready to take the next step - using it!  
+## Built-in integration via `/mmpos`
 
-**Create miner profile and select custom miner, place your url as listed below:**  
-![Custom](/imgs/custom_miner1.png)
-> Make sure to select proper pool too.
+Since agent v4.0.18 a miner can serve `http://host:port/mmpos` returning exactly the stats JSON above; then no
+`mmp-stats.sh` is needed for a built-in miner, and mmpOS can add it as built-in on request. For a custom miner
+that has this endpoint, the optional framework below supports it with `STATS_MODE=mmpos`.
 
-**Move to advanced settings:**  
-![Custom](/imgs/custom_miner2.png)
-> In arguments field you provide proper arguments supported by your custom miner, you can point directly to miner binary or create abstract
-> executable like `miner.sh`
+---
 
-Sample `miner.sh` executable script.
+## Optional helper framework
+
+> **Not part of mmpOS.** Everything in this section is an optional convenience in
+> [`custom_miner/framework`](custom_miner/framework). mmpOS only ever sees the three files above. The framework
+> supplies generic `mmp-launch.sh` / `mmp-stats.sh` that read an extra file, `mmp-miner.conf`, a convention of these
+> scripts that the agent knows nothing about. You can ignore it and write the scripts yourself.
+
+| File | Who writes it |
+|---|---|
+| `mmp-launch.sh`, `mmp-stats.sh` | generic, copy as-is from `custom_miner/framework` |
+| `mmp-external.conf` | you (2 lines) |
+| `mmp-miner.conf` | you: a declarative description of your miner (framework only) |
+
+Already have a HiveOS custom miner? [Convert it in one command](#converting-a-hiveos-package).
+
+### Quick start
+
 ```bash
-#!/usr/bin/env bash
-trap 'while killall myminerbinary > /dev/null 2>&1;do sleep 1;done;exit 0' SIGTERM
-    ./myminerbinary --api-port 5001
+mkdir lolminer && cd lolminer
+cp custom_miner/framework/mmp-launch.sh custom_miner/framework/mmp-stats.sh .   # generic, never edited
+cp custom_miner/framework/examples/lolminer/mmp-*.conf .                        # start from the lolMiner example
+cp /path/to/lolMiner .                                                          # the miner binary
+$EDITOR mmp-external.conf mmp-miner.conf                                        # describe your miner
+chmod +x mmp-launch.sh mmp-stats.sh lolMiner
+tar -czf lolminer-1.96a.tgz -C .. lolminer                                      # pack inside a directory
 ```
 
-## Final step after successful setup of your custom miner:
-Now its time to share it with other mmpOS users :)  
-Click on your newly created miner profile and click on export button - see example below.  
-![Custom](/imgs/export_miner.png)
+The generic scripts and examples live in [`custom_miner/framework`](custom_miner/framework). The older single-file examples ([launch](custom_miner/mmp-launch.txt), [stats via API](custom_miner/mmp-stats-api.txt), [stats via log](custom_miner/mmp-stats-logfile.txt), [extended log parser](custom_miner/mmp-stats-ext2.txt)) remain valid for fully hand-written miners.
 
-Et Voila!  
+Requirements on the rig: `bash`, `jq`, `curl` (all present on mmpOS).
 
+### Package layout
+
+```
+lolminer/
+├── mmp-launch.sh        generic (shared)
+├── mmp-stats.sh         generic (shared)
+├── mmp-external.conf    EXTERNAL_NAME / EXTERNAL_VERSION
+├── mmp-miner.conf       your miner definition
+└── lolMiner             the miner itself (+ anything it needs)
+```
+
+`mmp-external.conf` is informational only, mmpOS displays nothing from it, but the generic stats script
+puts `miner_name`/`miner_version` into the JSON from it:
+
+```bash
+EXTERNAL_NAME=lolminer
+EXTERNAL_VERSION=1.96a
+```
+
+### mmp-miner.conf reference
+
+The file is sourced by bash by both scripts. Start from [`custom_miner/framework/examples/lolminer/`](custom_miner/framework/examples/lolminer/mmp-miner.conf)
+(native launch, JSON API stats).
+
+#### Launch
+
+| Variable | Meaning |
+|---|---|
+| `LAUNCH_MODE` | `native` (default) builds the command line; `hive` runs a wrapped HiveOS package |
+| `MINER_EXEC` | Binary to run, e.g. `./lolMiner` |
+| `MINER_ALGO_FLAG` | Flag for the algorithm, e.g. `--algo`. Empty = never pass an algorithm |
+| `MINER_POOL_FLAG` | Flag for the pool URL |
+| `MINER_USER_FLAG` | Flag taking the unified `wallet.worker` string |
+| `MINER_USER_SPLIT=1` | Instead use `MINER_WALLET_FLAG` + `MINER_WORKER_FLAG` (worker defaults to hostname) |
+| `MINER_PASS_FLAG` | Flag for the password. `MINER_PASS_SKIP_X=1` omits it when the password is the default `x` |
+| `MINER_API_FLAG` | Flag for the API port. Empty = miner has no API flag |
+| `API_PORT` | Default API port: `API_PORT=${API_PORT:-4068}`. The UI value overrides it; the launcher saves the final value to `.api-port` for `mmp-stats.sh` |
+| `MINER_PROTO_TCP`, `MINER_PROTO_TLS` | Pool prefixes. Default `stratum+tcp://` and `stratum+ssl://`. Set to empty for bare `host:port` |
+| `MINER_FIXED_ARGS=( ... )` | Arguments always added (bash array) |
+
+Any argument mmpOS passes that the launcher doesn't know is forwarded to the miner **as-is**.
+
+#### Hooks (functions in the conf, both optional)
+
+```bash
+# Coin -> algorithm. Return 1 for unknown coins: the algo argument is then dropped
+# and the miner falls back to its own default / the user's extra arguments.
+coin_to_algo() {
+    case "${1^^}" in
+        PRL|PEARL|PEARLHASH)      echo pearlhash ;;
+        QUAN|QUANTUS)             echo quantus ;;
+        TRAI|TENRAI|TENQ)         echo tenq ;;
+        *)                        return 1 ;;
+    esac
+}
+
+# Full control over the pool URL. $1=tcp|tls  $2=host:port  $3=algo. Used instead of MINER_PROTO_*.
+miner_pool_url() {
+    [[ "$1" == tls ]] && echo "stratum+ssl://$2" || echo "stratum+tcp://$2"
+}
+```
+
+> `%pool_protocol%` arrives as `tcp` or `tls` (`tls` when SSL is enabled on the pool). Map it to whatever your miner
+> expects. mmpOS never includes `stratum+tcp|ssl` in `--pool`.
+
+#### Adding a coin
+
+One line in `coin_to_algo`. Put every alias (ticker, full name) on the same line, they're matched upper-cased.
+
+### Stats modes
+
+Set `STATS_MODE` in `mmp-miner.conf`. All modes produce the same output, so you never build JSON yourself.
+
+#### `api`: miner has a JSON API
+```bash
+STATS_MODE=api
+STATS_API_URL="http://127.0.0.1:${API_PORT}/gpu"
+STATS_UNITS=hs                          # hs | khs | mhs | ghs | ths (fixed value)
+STATS_JQ_UNITS='.Algorithms[0].Performance_Unit'   # optional, instead of STATS_UNITS: read it from the API ("mh/s" -> mhs)
+STATS_JQ_HASH='[.data.gpus[].hash]'     # jq filter -> array of numbers, one per device
+STATS_JQ_BUS='[.data.gpus[].bus]'       # optional, PCI bus numbers
+STATS_JQ_ACC='[.data.gpus[].valid] | add'   # optional, totals
+STATS_JQ_REJ='[.data.gpus[].stale] | add'
+STATS_JQ_INV='[.data.gpus[].inval] | add'
+```
+
+#### `log`: parse the log the agent provides
+mmpOS keeps the miner's console output in a screenlog and hands it to `mmp-stats.sh` as `$2`. **Nothing is written to
+the filesystem**, so don't pass a `--log-file` flag; the miner just has to print its hashrate and share lines to
+stdout (disable any TUI/redraw layout in `MINER_FIXED_ARGS`).
+
+```bash
+STATS_MODE=log
+STATS_HASH_RE='Device \[([0-9]+)\] hashRate: ([0-9.]+) *([A-Za-z]*)'   # EXACTLY 3 groups: device, value, unit
+STATS_DEV_MIN=1                          # ignore device indexes below this (e.g. a "total" row 0)
+
+# Shares, either A or B (per counter: ACC / REJ / INV)
+STATS_ACC_TOTAL_RE='Accepted: ([0-9]+)'  # A: miner prints running totals, 1 group; the last match wins
+STATS_REJ_RE='Solutions rejected'        # B: count matching lines
+```
+The latest rate per device comes from the last `STATS_TAIL` (default 3000) lines, normalised to H/s from
+`H, KH, MH, GH, TH`. Prefer option A when the miner prints totals: a screenlog is a limited window, so counting
+lines (B) only covers what is still in it and can drop after the buffer rolls over.
+
+#### `mmpos`: the miner serves the agent format itself
+The miner exposes `http://127.0.0.1:$API_PORT/mmpos` returning the [output format](#stats-output-format); the
+script passes it through. See [built-in integration](#built-in-integration-via-mmpos).
+
+#### `hive`: wrapped HiveOS package
+Used by the converter; runs `h-stats.sh` and translates its `$stats`. See next section.
+
+### Converting a HiveOS package
+
+`custom_miner/framework/tools/hive2mmp.sh` wraps an existing HiveOS custom miner (the `h-manifest.conf`, `h-config.sh`, `h-run.sh`,
+`h-stats.sh` set) so it runs unmodified on mmpOS:
+
+```bash
+custom_miner/framework/tools/hive2mmp.sh ./myhivepkg ./myhivepkg-mmp ETC=ETCHASH KAS=KASPA
+tar -czf myhivepkg-1.0.tgz -C . myhivepkg-mmp
+```
+
+Hive packages usually read a log file their own `h-run.sh` writes (via a `--log-file` flag). If you pass
+`--agent-log` the converter sets `STATS_LOG_FROM_AGENT=1` and `mmp-stats.sh` copies the agent's screenlog (`$2`) to that
+path on every call before running `h-stats.sh`. Use it only when the package's `h-run.sh` does **not** write the same
+file itself, otherwise both would write to it.
+
+What it does:
+
+1. Copies the Hive package and adds the generic `mmp-launch.sh` / `mmp-stats.sh`.
+2. Reads `CUSTOM_NAME` / `CUSTOM_VERSION` from `h-manifest.conf` → writes `mmp-external.conf`.
+3. Moves `CUSTOM_LOG_BASENAME` in `h-manifest.conf` to `/run/mmp-<name>/log` (tmpfs, not the disk).
+4. Writes `mmp-miner.conf` with `LAUNCH_MODE=hive`, `STATS_MODE=hive` and a `coin_to_algo()` built from the `COIN=algo` pairs
+   (no pairs: the lower-cased coin is passed through; edit it afterwards).
+
+At runtime, in `hive` mode:
+
+| mmpOS → Hive | |
+|---|---|
+| `--coin` (via `coin_to_algo`) | `CUSTOM_ALGO` |
+| `--pool` + protocol | `CUSTOM_URL` |
+| `--user` | `WAL`, `CUSTOM_TEMPLATE`, `WORKER_NAME` (part after the dot) |
+| `--password` | `CUSTOM_PASS` |
+| other arguments | `CUSTOM_USER_CONFIG` |
+
+The launcher then runs `miner_config_gen` (→ `h-config.sh`) and `exec ./h-run.sh`. For stats, `h-stats.sh` is
+executed and its `$stats` JSON is translated: `hs` + `hs_units` → `hash`/`units`, `bus_numbers` → `busid` (else
+`index`), `ar` → `air`.
+
+Limits: packages that depend on Hive-only helpers (`gpu_stats` from the Hive agent, `miner-run`, `colors`) must
+tolerate their absence, as most do. Add a `miner_pool_url()` hook to `mmp-miner.conf` if the package needs a specific
+protocol prefix (the converter doesn't know it). Always test, see [Testing locally](#testing-locally).
+
+### Testing locally
+
+```bash
+# launch: prints the final command, which is exec'd
+./mmp-launch.sh --coin PRL tls --pool pool.example:3333 --user WALLET.rig1 --password x --api-port 0
+
+# stats: with the miner running (or a stub named like it)
+./mmp-stats.sh 2 /path/to/saved-console-output.log | jq .
+```
+
+A stub binary that just prints its arguments makes it easy to check the command line without a GPU:
+`printf '#!/bin/sh\necho "ARGS: $@"\n' > myminer; chmod +x myminer`.
+
+Checklist: unknown coin doesn't break the launch · `tls` and `tcp` both give the right URL · `busid`/`index` count equals
+`hash` count · the stats script prints a message (not JSON) when
+the miner isn't running.
