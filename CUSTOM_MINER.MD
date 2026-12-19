@@ -61,7 +61,7 @@ Rules:
 - Hashrate: float or integer in `hash`. Units in `units`: `hs, khs, mhs, ghs, ths`.
 - `air` = Accepted, Invalid, Rejected, as strings. It is also required to show total shares per hour.
 - CPU: put `"cpu"` as the first `busid`, then GPU bus ids. FPGA: use `uid` (USB bus id or serial).
-- Optional per-device `shares` (`accepted`, `rejected` (shown as %), `invalid` (error rate)), one entry per device.
+- Per-device `shares` (see [below](#per-device-share-monitoring)) should **always be provided when the miner exposes them**.
 
 ```json
 {
@@ -73,6 +73,19 @@ Rules:
   "miner_version": "1.0"
 }
 ```
+#### Per-device share monitoring
+Since 10 October mmpOS supports per-device share monitoring. Add this to the JSON above, one entry per device in the
+same order as `busid`/`index`:
+
+```javascript
+  "shares": {
+    "accepted": [ 1, 0, 0, 0, 0, 1 ],   // accepted shares per device (6 devices in this example)
+    "rejected": [ 0, 0, 0, 0, 0, 0 ],   // shown as rejected %
+    "invalid":  [ 0, 0, 0, 0, 0, 0 ]    // shown as error rate per device
+  }
+```
+> `air` is still required, it feeds the total shares per hour. Always send both.
+
 CPU example: `"busid": ["cpu"]`. FPGA example (extra `temp`, `voltage`, `watt`, `sclk`, `shares`):
 
 ```json
@@ -85,7 +98,7 @@ CPU example: `"busid": ["cpu"]`. FPGA example (extra `temp`, `voltage`, `watt`, 
   "miner_name": "hashreactor", "miner_version": "0.3.1"
 }
 ```
-CPU/FPGA/per-device shares aren't produced by the generic script. Write your own `mmp-stats.sh` for those
+CPU and FPGA output isn't produced by the generic script. Write your own `mmp-stats.sh` for those
 (the agent only needs the executable and the JSON above).
 
 #### Getting PCI bus ids in mmpOS
@@ -246,6 +259,10 @@ STATS_JQ_BUS='[.data.gpus[].bus]'       # optional, PCI bus numbers
 STATS_JQ_ACC='[.data.gpus[].valid] | add'   # optional, totals
 STATS_JQ_REJ='[.data.gpus[].stale] | add'
 STATS_JQ_INV='[.data.gpus[].inval] | add'
+# Per-device shares, jq filters returning one number per device (sent whenever STATS_JQ_DEV_ACC is set):
+STATS_JQ_DEV_ACC='[.data.gpus[].valid]'
+STATS_JQ_DEV_REJ='[.data.gpus[].stale]'
+STATS_JQ_DEV_INV='[.data.gpus[].inval]'
 ```
 
 #### `log`: parse the log the agent provides
@@ -261,9 +278,15 @@ STATS_DEV_MIN=1                          # ignore device indexes below this (e.g
 # Shares, either A or B (per counter: ACC / REJ / INV)
 STATS_ACC_TOTAL_RE='Accepted: ([0-9]+)'  # A: miner prints running totals, 1 group; the last match wins
 STATS_REJ_RE='Solutions rejected'        # B: count matching lines
+
+# Per-device shares: ERE with 1 group capturing the device index; lines are counted per device
+STATS_DEV_ACC_RE='Device \[([0-9]+)\] share accepted'
+STATS_DEV_REJ_RE=''
+STATS_DEV_INV_RE=''
 ```
 The latest rate per device comes from the last `STATS_TAIL` (default 3000) lines, normalised to H/s from
-`H, KH, MH, GH, TH`. Prefer option A when the miner prints totals: a screenlog is a limited window, so counting
+`H, KH, MH, GH, TH`. Per-device shares are sent whenever `STATS_DEV_ACC_RE` is set and (missing rejected/invalid are reported as 0).
+Prefer option A when the miner prints totals: a screenlog is a limited window, so counting
 lines (B) only covers what is still in it and can drop after the buffer rolls over.
 
 #### `mmpos`: the miner serves the agent format itself

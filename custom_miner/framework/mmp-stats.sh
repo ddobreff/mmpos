@@ -11,6 +11,7 @@ cd "$(dirname "$0")" || exit 1
 . ./mmp-miner.conf
 
 PROC="${MINER_PROC:-$(basename "${MINER_EXEC:-$EXTERNAL_NAME}")}"
+DEV_ACC="[]" DEV_REJ="[]" DEV_INV="[]"   # optional per-device share arrays
 HASH_JSON="[]" BUS_JSON="[]" ACC=0 INV=0 REJ=0 UNITS="${STATS_UNITS:-hs}"
 
 get_bus_ids() {   # $1: 10de (NVIDIA) | 1002 (AMD) | none (Intel)
@@ -36,14 +37,21 @@ emit() {
     if [[ "$DEVICE_COUNT" =~ ^[0-9]+$ && "$DEVICE_COUNT" -gt 0 && "$n" -gt "$DEVICE_COUNT" ]]; then
         HASH_JSON=$(jq -c ".[0:$DEVICE_COUNT]" <<< "$HASH_JSON"); n=$DEVICE_COUNT
         [[ "$BUS_JSON" != "[]" ]] && BUS_JSON=$(jq -c ".[0:$DEVICE_COUNT]" <<< "$BUS_JSON")
+        for v in DEV_ACC DEV_REJ DEV_INV; do printf -v "$v" '%s' "$(jq -c ".[0:$DEVICE_COUNT]" <<< "${!v}")"; done
     fi
     [[ "$BUS_JSON" == "[]" ]] && BUS_JSON=$(gpu_bus_json)
     if [[ "$(jq 'length' <<< "$BUS_JSON")" -eq "$n" ]]; then key=busid; ids="$BUS_JSON"
     else key=index; ids=$(jq -cn --argjson n "$n" '[range(0;$n)]'); fi   # counts must match
+    # per-device shares are always sent when the miner provides them (accepted is the required one)
     jq -nc --arg key "$key" --argjson ids "$ids" --argjson hash "$HASH_JSON" --arg units "$UNITS" \
         --arg a "$ACC" --arg i "$INV" --arg r "$REJ" \
-        --arg name "$EXTERNAL_NAME" --arg ver "$EXTERNAL_VERSION" \
-        '{($key):$ids, hash:$hash, units:$units, air:[$a,$i,$r], miner_name:$name, miner_version:$ver}'
+        --argjson da "$DEV_ACC" --argjson dr "$DEV_REJ" --argjson di "$DEV_INV" \
+        --arg name "$EXTERNAL_NAME" --arg ver "$EXTERNAL_VERSION" '
+        def fill($x): if ($x|length) == ($hash|length) then $x else [range(0; ($hash|length)) | 0] end;
+        {($key):$ids, hash:$hash, units:$units, air:[$a,$i,$r]}
+        + (if ($da|length) == ($hash|length)
+           then {shares:{accepted:$da, rejected:fill($dr), invalid:fill($di)}} else {} end)
+        + {miner_name:$name, miner_version:$ver}'
 }
 need_running() { pidof "$PROC" >/dev/null 2>&1 || { echo "Miner not running"; exit 0; }; }
 
@@ -59,6 +67,9 @@ api)
     [[ -z "$json" ]] && { echo "Miner API connection failed"; exit 0; }
     HASH_JSON=$(jq -c "$STATS_JQ_HASH" <<< "$json")
     [[ -n "$STATS_JQ_BUS" ]] && BUS_JSON=$(jq -c "$STATS_JQ_BUS" <<< "$json")
+    [[ -n "$STATS_JQ_DEV_ACC" ]] && DEV_ACC=$(jq -c "$STATS_JQ_DEV_ACC" <<< "$json")
+    [[ -n "$STATS_JQ_DEV_REJ" ]] && DEV_REJ=$(jq -c "$STATS_JQ_DEV_REJ" <<< "$json")
+    [[ -n "$STATS_JQ_DEV_INV" ]] && DEV_INV=$(jq -c "$STATS_JQ_DEV_INV" <<< "$json")
     if [[ -n "$STATS_JQ_UNITS" ]]; then     # e.g. "mh/s", "GH/s", "Sol/s" -> mhs, ghs, hs
         u=$(jq -r "$STATS_JQ_UNITS" <<< "$json" | tr 'A-Z' 'a-z'); u=${u%/s}
         [[ "$u" == "sol" ]] && u=h
@@ -75,11 +86,12 @@ log)
     LOG="$AGENT_LOG"          # screenlog supplied by the agent, nothing is written to disk
     [[ -s "$LOG" ]] || { echo "Miner log not available"; exit 0; }
     # STATS_HASH_RE: ERE with exactly 3 groups -> (device)(value)(unit)
-    HASH_JSON=$(tail -n "${STATS_TAIL:-3000}" "$LOG" | sed -nE "s~.*${STATS_HASH_RE}.*~\1 \2 \3~p" | awk -v min="${STATS_DEV_MIN:-0}" '
+    HL=$(tail -n "${STATS_TAIL:-3000}" "$LOG" | sed -nE "s~.*${STATS_HASH_RE}.*~\1 \2 \3~p" | awk -v min="${STATS_DEV_MIN:-0}" '
         $1+0 >= min { v=$2+0; u=toupper(substr($3,1,1))
           if (u=="T") v*=1e12; else if (u=="G") v*=1e9; else if (u=="M") v*=1e6; else if (u=="K") v*=1e3
           h[$1+0]=v; if (!($1+0 in s)) { s[$1+0]=1; n++ } }
-        END { for (d in h) print d, h[d] }' | sort -n | awk '{print $2}' | jq -cs '.')
+        END { for (d in h) print d, h[d] }' | sort -n)
+    HASH_JSON=$(awk '{print $2}' <<< "$HL" | jq -cs '.'); DEV_IDS=$(awk '{print $1}' <<< "$HL")
     UNITS="hs"
     # Shares, option A: the miner prints running totals -> *_TOTAL_RE has 1 group capturing the number;
     # the last match in the log wins. Option B: count matching lines (only what the screenlog still holds).
@@ -92,6 +104,12 @@ log)
         fi
         printf -v "$k" '%s' "${val:-0}"
     done
+    # Per-device shares: *_DEV_RE has 1 group capturing the device index; lines are counted per device
+    per_dev() { local re="$1" id out=(); [[ -z "$re" ]] && { echo "[]"; return; }
+        local idx; idx=$(sed -nE "s~.*${re}.*~\1~p" "$LOG")
+        for id in $DEV_IDS; do out+=("$(awk -v d="$id" '$1==d{c++} END{print c+0}' <<< "$idx")"); done
+        printf '%s\n' "${out[@]}" | jq -cs '.'; }
+    DEV_ACC=$(per_dev "$STATS_DEV_ACC_RE"); DEV_REJ=$(per_dev "$STATS_DEV_REJ_RE"); DEV_INV=$(per_dev "$STATS_DEV_INV_RE")
     emit ;;
 
 # ---- wrapped HiveOS package: run its h-stats.sh and translate $stats ----
