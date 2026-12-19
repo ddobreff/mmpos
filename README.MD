@@ -1,38 +1,47 @@
-# Welcome to mmpOS Configuration Guides
+# mmpOS Configuration Guides
 
-This page is dedicated to providing configuration guides for mmpOS, a mining management platform. mmpOS enables efficient mining operations and monitoring. Visit [mmpOS website](https://app.mmpos.eu/) to learn more about its features and capabilities.
+Configuration guides for [mmpOS](https://app.mmpos.eu/), a mining management platform for efficient mining operations
+and monitoring. Visit the [mmpOS website](https://app.mmpos.eu/) to learn more about its features.
 
-## Don't want to spend time installing the OS for simple CPU mining? We got you covered!
+## Contents
 
-To launch and taste mmpOS without modifying your own linux distro follow this [Use mmpOS as docker](/USE_DOCKER.MD) guide.
+### Getting started
+| Guide | What it covers |
+|---|---|
+| [Use mmpOS as docker](/USE_DOCKER.MD) | Try mmpOS (e.g. for simple CPU mining) without installing the OS or touching your own Linux distro |
+| [Custom placeholders](/USE_CUSTOM_PLACEHOLDERS.MD) | Use placeholders instead of maintaining many miner profiles, each with its quirks |
+| [Auto switch per coin](/USE_AUTOSWITCH.MD) | Switch rig configurations automatically based on the coin in the active miner profile |
 
-## Experience the full power of custom placeholders.
+### Custom miners
+| Guide | What it covers |
+|---|---|
+| [Custom miners](/CUSTOM_MINER.MD) | Set up your first custom miner: the `mmp-launch.sh` / `mmp-stats.sh` contract, packing, and an optional helper framework with a HiveOS converter |
+| [`custom_miner/`](/custom_miner/README.MD) | Example scripts and the helper framework |
+| [MMP plugins](/MMP_PLUGINS.MD) | Plugin directory structure and workflow |
 
-Don't want to mess with lots of miner profiles each with its quirks? We got you covered [Use the power of custom placeholders](/USE_CUSTOM_PLACEHOLDERS.MD).
+### Mining guides
+| Guide | What it covers |
+|---|---|
+| [Mine on Kryptex pools](/MINE_ON_KRYPTEX.MD) | Pool configuration for Kryptex |
+| [Mine Qubic](/MINE_QUBIC.MD) | Qubic clients, apoolminer, and profile switching on idle |
+| [Set up rushminer (FPGA)](/SETUP_RUSHMINER.MD) | rushminer is a native miner in mmpOS since 25.09.2024 |
 
-## What is Auto switch per coin?
+### Automation
+| Guide | What it covers |
+|---|---|
+| [mmpOS public API](/USE_MMPOS_API.MD) | Automate things, e.g. a solar powered farm |
+| [`scripts/`](/scripts/README.MD) | Ready-made automation scripts (profile switching, scheduled mining, Qubic switcher) |
 
-Want even better automation? Optimize your free time and benefit of [Auto switch](/USE_AUTOSWITCH.MD) option.
+## Repository layout
 
-## Guide on setting up your first custom miner on mmpOS:
-
-Follow these steps to create and configure your first custom miner: [Custom miners](/CUSTOM_MINER.MD) guide.  
-
-## Make use of mmpOS public API:
-
-You want to automate your solar powered farm? [Click here to learn how](/USE_MMPOS_API.MD).  
-
-## How to set rushminer using mmpOS:
-
-Recently we've added support for rushminer FPGA miner. [See how to set it up](/SETUP_RUSHMINER.MD).  
-
-## How to mine on Kryptex pools:
-
-You don't know which pool to choose? Start with [Kryptex](/MINE_ON_KRYPTEX.MD).  
-
-## Getting Started with Mining Qubic on mmpOS
-
-To start mining Qubic on mmpOS, follow the steps outlined in the [How to mine QUBIC](/MINE_QUBIC.MD) guide.
+```
+.
+├── *.MD                 guides (flat, so existing links keep working)
+├── custom_miner/        custom miner examples and the helper framework
+├── scripts/             automation scripts, fetched by raw URL: don't rename or move
+├── imgs/                screenshots used by the guides
+└── movs/                screen recordings used by the guides
+```
 
 More guides will follow soon. Feel free to submit PRs with your own guides too.
 

@@ -1,4 +1,4 @@
-## Setting up rushminer FPGA miner on mmpOS:
+# Setting up rushminer FPGA miner on mmpOS:
 Since 25.09.2024 rushminer has been officially integrated as native miner in mmpOS.  
 There is launcher script that handles options. Here is some basic command line to get the hang of it:  
 ```

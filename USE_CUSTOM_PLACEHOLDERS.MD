@@ -1,4 +1,4 @@
-## What Are (Custom) Placeholders and How to Use Them?
+# What Are (Custom) Placeholders and How to Use Them?
 
 Placeholders can be considered **macros** or **predefined variables** that you can change in certain inputs **without modifying the final command**.
 
@@ -7,9 +7,9 @@ If you change your wallet in the **Wallets** menu, it gets updated in **Pools**,
 
 ---
 
-### ✅ Built-in Placeholders
+## ✅ Built-in Placeholders
 
-#### 🔹 Pool Placeholders
+### 🔹 Pool Placeholders
 
 - `%pool_protocol%` — Enables or disables SSL support for pools. Defined in the miner template as `pool_protocol{}`.
 - `%pool_server%` — Pool hostname (e.g., `stratum.gettomine.com`). Does **not** include `stratum+tcp://`, `ssl://`, etc.
@@ -32,7 +32,7 @@ Example (SSL):
 
 ---
 
-#### 🔹 User Placeholders
+### 🔹 User Placeholders
 
 - `%user%` — Expands to `%wallet_address%.%rig_name%%miner_id%`
 - `%wallet_address%` — From Wallets → Address
@@ -59,20 +59,20 @@ rigs->name = myRig1
 
 ---
 
-#### 🔹 API Port Placeholder
+### 🔹 API Port Placeholder
 
 - `%api_port%` — Port where the miner API listens (depends on miner, often user-defined).
 
 ---
 
-### ✨ Custom Placeholders
+## ✨ Custom Placeholders
 
 Custom placeholders are user-defined values that can be injected into command-line arguments or preminer commands.
 
 - Each custom placeholder has the `custom_` prefix.
 - If you create one called `mythings`, it becomes `%custom_mythings%`.
 
-#### 🔧 How to Use
+### 🔧 How to Use
 
 1. **Create** a custom placeholder (can be empty).
 2. **Edit** the Miner Profile:
@@ -84,7 +84,7 @@ Custom placeholders are user-defined values that can be injected into command-li
 
 Now that rig will have `-d 0` appended to its miner arguments. Others using the same profile will remain unaffected.
 
-#### 💡 Why Use Custom Placeholders?
+### 💡 Why Use Custom Placeholders?
 
 - Avoid creating duplicate miner profiles for small tweaks.
 - Configure per-rig options like GPU targeting.
@@ -93,7 +93,7 @@ Now that rig will have `-d 0` appended to its miner arguments. Others using the 
 
 ---
 
-### 📸 Screenshots
+## 📸 Screenshots
 
 ![Profile](/imgs/custom1.png)  
 ![Profile](/imgs/custom2.png)  

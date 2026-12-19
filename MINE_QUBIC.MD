@@ -161,7 +161,7 @@ Finally add the script to your crontab(use `sudo crontab -e`):
  * * * * * /home/miner/qubic/qubic-switch.sh >/dev/null 2>&1
 ```
 >
-# Here is an automated setup to simplify your settings:  
+## Here is an automated setup to simplify your settings:  
 ```
 mkdir -p qubic && cd qubic;
 wget https://raw.githubusercontent.com/ddobreff/mmpos/refs/heads/main/scripts/qubic-switch.sh -O qubic-switch.sh && chmod +x qubic-switch.sh;

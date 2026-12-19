@@ -1,11 +1,11 @@
-### 🔄 How to Use the Rig Config Auto switch Option
+# 🔄 How to Use the Rig Config Auto switch Option
 
 The **Auto switch** feature allows you to automatically change rig configurations based on the active coin in your miner profile.  
 Before we get to that, let’s briefly explain what a **Rig Configuration** is.
 
 ---
 
-### 🛠️ What is a Rig Configuration?
+## 🛠️ What is a Rig Configuration?
 
 Rig configurations are managed using the ![Rig Config](https://img.icons8.com/fluency/18/maintenance.png) **Rig Config** button. Here's how to use it:
 
@@ -19,7 +19,7 @@ Once updated, the new name will appear in the **dropdown menu** on the left. Sel
 
 ---
 
-### ⚙️ Setting Overclocks and Presets
+## ⚙️ Setting Overclocks and Presets
 
 1. With your config selected, set your GPU overclocks.
 2. Use the **Presets** (folder icon) button to save your OC settings for future reuse.
@@ -27,7 +27,7 @@ Once updated, the new name will appear in the **dropdown menu** on the left. Sel
 
 ---
 
-### 🔁 Enabling Auto switch for a Config
+## 🔁 Enabling Auto switch for a Config
 
 Once your config is active:
 
@@ -41,7 +41,7 @@ Now, this config will automatically activate when the miner profile is set to on
 
 ---
 
-### ➕ Creating Additional Configs
+## ➕ Creating Additional Configs
 
 Want to add another configuration for a different coin?
 
@@ -68,7 +68,7 @@ Then:
 
 ---
 
-### 🧪 Putting It to the Test
+## 🧪 Putting It to the Test
 
 Now that you have two configs, each linked to different coins:
 
@@ -78,7 +78,7 @@ Now that you have two configs, each linked to different coins:
 
 ---
 
-### ⚡ Why Use Auto switch?
+## ⚡ Why Use Auto switch?
 
 - Saves time when switching coins.
 - Lets you optimize OC per coin or algorithm.
@@ -87,7 +87,7 @@ Now that you have two configs, each linked to different coins:
 
 ---
 
-### 📸 Screenshots
+## 📸 Screenshots
 
 ![Profile](/imgs/autoswitch1.png)
 ![Profile](/imgs/autoswitch2.png)
