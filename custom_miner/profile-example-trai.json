@@ -1,0 +1,31 @@
+{
+  "miner_profile": {
+    "name": "example-TRAI",
+    "coin": "TRAI",
+    "os": "linux",
+    "commandline": "./mmp-launch.sh --coin %coin% %pool_protocol% --pool %pool_server%:%pool_port% --user %user% --password %password% --api-port %api_port%",
+    "miner": "custom",
+    "miner_version": "latest",
+    "custom_url": "https://example.com/example-miner.tar.gz",
+    "api_port": 4444,
+    "platforms": []
+  },
+  "pools": [
+    {
+      "url": "pool.example.com",
+      "port": "3333",
+      "username": "%wallet_address%.%rig_name%%miner_id%",
+      "password": "x",
+      "name": "example-pool",
+      "coin": "TRAI",
+      "ssl": true
+    }
+  ],
+  "wallets": [
+    {
+      "address": "YOUR_TRAI_WALLET_ADDRESS",
+      "name": "example-wallet",
+      "coin": "TRAI"
+    }
+  ]
+}

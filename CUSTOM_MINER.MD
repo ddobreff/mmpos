@@ -23,8 +23,9 @@ this page, which provides ready-made generic scripts so that a new miner only ne
 ## Contents
 1. [The mmpOS contract](#the-mmpos-contract)
 2. [Packing and using your miner](#packing-and-using-your-miner)
-3. [Built-in integration via `/mmpos`](#built-in-integration-via-mmpos)
-4. [Optional helper framework](#optional-helper-framework)
+3. [Import/export a miner profile](#importexport-a-miner-profile)
+4. [Built-in integration via `/mmpos`](#built-in-integration-via-mmpos)
+5. [Optional helper framework](#optional-helper-framework)
    ([quick start](#quick-start), [mmp-miner.conf](#mmp-minerconf-reference), [stats modes](#stats-modes),
    [HiveOS converter](#converting-a-hiveos-package), [testing](#testing-locally))
 
@@ -135,6 +136,40 @@ tar -czf myfirstminer-1.0.tgz myfirstminer
 Upload it somewhere downloadable, then in mmpOS: create a miner profile, select *Custom miner* and enter the
 download URL, choose the pool, and (optionally) put extra arguments under advanced settings. Finally export the
 profile to share it with other mmpOS users.
+
+## Import/export a miner profile
+
+A miner profile, with its pools and wallets, can be exported to JSON and imported by other users.
+
+- [`profile-template.json`](custom_miner/profile-template.json): template to fill in
+- [`profile-example-trai.json`](custom_miner/profile-example-trai.json): filled-in example (an example miner mining TRAI); put your
+  own download URL, pool and wallet address in it before importing
+
+To import: **Miner profiles → Import from JSON**, paste the JSON string or select the file, press **Import**, then
+**Add pool** and **Add miner profile**.
+
+![Import](/imgs/import_profile.png)
+
+### Filling in the template
+
+Replace these with real values:
+
+| Placeholder | Value | Example |
+|---|---|---|
+| `%profile_name%` | Name of the miner profile | `example-TRAI` |
+| `%COIN%` | Coin ticker | `TRAI` |
+| `%platform%` | Operating system of the profile (`os`) | `linux` |
+| `%download_url%` | URL of your `.tar.gz` | |
+| `%api_port%` in `api_port` | Number, without quotes | `4444` |
+| `%pool_server%`, `%pool_port%`, `%pool_name%`, `%password%` in `pools` | Pool details | |
+| `%wallet_address%`, `%wallet_name%` in `wallets` | Your wallet | |
+| `ssl` | `true` for a TLS pool | |
+
+**Leave these as they are**, mmpOS substitutes them when the miner starts: everything in `commandline`, and
+`%wallet_address%.%rig_name%%miner_id%` in the pool `username`.
+
+`%pool_protocol%` in `commandline` becomes `tcp` or `tls` depending on the pool's `ssl` setting, so your launcher must
+accept it as a bare argument and map it (see [the contract](#arguments-given-to-mmp-launchsh)).
 
 ## Built-in integration via `/mmpos`
 

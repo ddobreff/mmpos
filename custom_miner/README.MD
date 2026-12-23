@@ -6,6 +6,8 @@ Start with the [Custom miners guide](/CUSTOM_MINER.MD), which explains the `mmp-
 | Path | What it is |
 |---|---|
 | [`framework/`](framework) | Optional helper framework: generic `mmp-launch.sh` and `mmp-stats.sh`, a lolMiner example, and `tools/hive2mmp.sh` to wrap a HiveOS package. Not part of mmpOS, see the guide |
+| [`profile-template.json`](profile-template.json) | Miner profile import/export template, see [how to fill it in](/CUSTOM_MINER.MD#importexport-a-miner-profile) |
+| [`profile-example-trai.json`](profile-example-trai.json) | Filled-in template (example miner, TRAI) |
 | [`mmp-launch.txt`](mmp-launch.txt) | Hand-written launcher example |
 | [`mmp-stats-api.txt`](mmp-stats-api.txt) | Stats from a miner's JSON API |
 | [`mmp-stats-logfile.txt`](mmp-stats-logfile.txt) | Stats parsed from the log file |
